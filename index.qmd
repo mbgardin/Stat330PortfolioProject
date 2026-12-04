@@ -41,20 +41,39 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 
 ## Going beyond the baseline
 
-### Does a BMI threshold fit better than a straight line?
-
-**[Analysis coming — piecewise linear models will be compared here.]**
-
-```{r}
-# Piecewise / segmented regression code will go here.
-```
-
 ### Does the BMI pattern differ between smokers and nonsmokers?
 
 **[Analysis coming — interaction models will be explored here.]**
 
 ```{r}
 # Interaction model code will go here.
+```
+
+### Does a non-linear model fit better than a straight line?
+
+**[Analysis coming — non-linear models will be explored here.]**
+
+```{r}
+spline_fit <- lm(charges ~ splines::ns(bmi, df = 4) + smoker + age,
+                 data = insurance)
+
+spline_fit_int <- lm(charges ~ splines::ns(bmi, df = 4) * smoker + age,
+                      data = insurance)
+
+round(coef(summary(spline_fit)), 2)
+round(coef(summary(spline_fit_int)), 2)
+
+models <- list(
+    Linear = base_model, 
+    `BMI spline` = spline_fit, 
+    `Spline with interaction` = spline_fit_int)
+stats <- as.data.frame(
+    sapply(models, function(m) c(`Adj R^2` = summary(m)$adj.r.squared, 
+                                 RMSE = sqrt(mean(resid(m)^2)))))
+rounded_table <- data.frame(Measure = rownames(stats), round(stats, 3),
+                            row.names = NULL, check.names = FALSE)
+
+rounded_table
 ```
 
 ## A new direction with AI
