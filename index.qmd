@@ -46,7 +46,84 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 **[Analysis coming — interaction models will be explored here.]**
 
 ```{r}
-# Interaction model code will go here.
+# Load packages and data, fit the baseline model.
+library(tidyverse)
+library(emmeans)
+
+insurance <- read.csv("/Users/davispaxton/Downloads/insurance.csv")
+base_model <- lm(charges ~ bmi + smoker + age, data = insurance)
+
+round(coef(summary(base_model)), 2)
+round(confint(base_model), 2)
+
+summary(base_model)
+
+#observed data
+ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
+  geom_point(alpha = 0.35) +
+  geom_smooth(method = "loess", se = FALSE) +
+  scale_color_manual(values = c("no" = "#0072B2", "yes" = "#D55E00")) +
+  labs(
+    title = "BMI and Medical Insurance Charges by Smoking Status",
+    x = "BMI (kg/m²)",
+    y = "Medical insurance charges ($)",
+    color = "Smoker"
+  ) +
+  theme_minimal()
+
+#Exploring interaction models
+
+first_int_model <- lm(charges ~ bmi*smoker + age, data = insurance)
+summary(first_int_model)
+#significant interaction term, and adjusted r squared jumps from .75 in the base model
+#to .84 in the interaction
+
+anova(base_model, first_int_model)
+#Nested f test shows that the interaction model outperforms the base model
+
+
+#Examining a smoker bmi and a smoker by age interaction
+multiple_int_model <- lm(charges ~ bmi*smoker + smoker*age, data = insurance)
+summary(multiple_int_model)
+#No age/smoker interaction term supported
+
+anova(first_int_model, multiple_int_model)
+#non significant p value in nested f-test means there is good evidence the
+#Single interaction model is better supported by the data.
+
+
+#Plot the interaction model prediction
+bmi_values <- seq(
+  min(insurance$bmi, na.rm = TRUE),
+  max(insurance$bmi, na.rm = TRUE),
+  length.out = 100
+)
+
+emmip(
+  first_int_model,
+  smoker ~ bmi,
+  at = list(
+    bmi = bmi_values,
+    age = mean(insurance$age, na.rm = TRUE)
+  ),
+  CIs = TRUE,
+  engine = "ggplot"
+) +
+  geom_point(
+    data = insurance,
+    aes(x = bmi, y = charges, color = smoker),
+    inherit.aes = FALSE,
+    alpha = 0.3,
+    size = 1.5
+  ) +
+  labs(
+    title = "BMI and Medical Insurance Charges by Smoking",
+    x = "BMI",
+    y = "Medical Insurance Charges",
+    color = "Smoker"
+  ) +
+  theme_minimal() +
+  scale_color_manual(values = c("no" = "#0072B2", "yes" = "#D55E00"))
 ```
 
 ### Does a non-linear model fit better than a straight line?
