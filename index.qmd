@@ -50,7 +50,7 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 library(tidyverse)
 library(emmeans)
 
-insurance <- read.csv("/Users/davispaxton/Downloads/insurance.csv")
+
 base_model <- lm(charges ~ bmi + smoker + age, data = insurance)
 
 round(coef(summary(base_model)), 2)
