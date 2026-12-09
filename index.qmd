@@ -51,7 +51,9 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 
 ### Does a non-linear model fit better than a straight line?
 
-**[Analysis coming — non-linear models will be explored here.]**
+As can be seen from the plot included in the baseline analysis, the data doesn't follow a clear linear trend. Originally a linear fit was used, but a non-linear model may prove more useful; in this case, a natural spline. Natural spline models allow for the relationship between BMI and insurance charges to curve while adjusting for age and smoking status.
+
+We tried two different spline models, one with a shared BMI curve, and another with an interaction that allows the curves for smoker or non-smoker to have their own shape. The model with no interaction provided only a minor improvement over the baseline linear model: adjusted R² increased from 0.747 to 0.750, and RMSE decreased from $6,083 to $6,044. The spline model with the interaction included clearly had the best fit among the three models compared with an adjusted R² of 0.852 and an RMSE of $4,644. This suggests that a nonlinear BMI relationship may be especially useful when its shape is allowed to vary by smoking status.
 
 ```{r}
 spline_fit <- lm(charges ~ splines::ns(bmi, df = 4) + smoker + age,
