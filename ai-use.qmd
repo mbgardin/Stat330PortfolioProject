@@ -40,3 +40,15 @@ The dataset's exact collection process is undocumented, so "charges" may not mea
 ## Other AI use, if any
 
 ChatGPT was used for dataset comparison during the proposal phase and some R code autocomplete. Gemini was used for sanity checks during EDA and model fitting.
+
+## A new direction with AI
+
+> Using the `insurance` data frame already loaded in R (with `charges`, `bmi`, `smoker`, and `age`) and our existing models (`base_model`, `first_int_model`, and `spline_fit_int`), write R code using `tidyverse` and `splines` to test whether there is a specific BMI cutoff where charges change faster or jump, and whether that differs by smoking status.
+>
+> Specifically:
+> 1. Run a grid search over candidate BMI cutoffs from 22 to 40 in steps of 0.5 comparing two threshold forms interacted with `smoker` while controlling for `age`: a continuous hinge `pmax(bmi - c, 0)` and a step indicator `bmi >= c`. Use AIC to pick the best cutoff.
+> 2. Fit the winning threshold model (`thresh_model`) and print a rounded coefficient summary.
+> 3. Build a summary table comparing `base_model`, `first_int_model`, `spline_fit_int`, and `thresh_model` on total parameters, adjusted R^2, AIC, BIC, and 10-fold cross-validated RMSE (using `set.seed(330)` and `Boundary.knots = range(insurance$bmi)` for the spline inside each fold).
+> 4. Plot the raw `bmi` vs `charges` scatterplot colored by `smoker` (blue for `"no"`, orange-red for `"yes"`) and overlay the fitted `thresh_model` lines at mean `age`, breaking the lines cleanly at the cutoff with a dashed vertical reference line.
+
+After fitting the natural spline model in the main report, we knew the curve bent for smokers, but a smooth spline does not tell us where a specific BMI cutoff is. We used AI to help write the grid search code comparing a continuous slope change against a discrete jump across BMI cutoffs from 22 to 40, plus the 10-fold cross-validation comparison table and threshold plot. The search showed a clear drop in AIC right at BMI = 30 for a step jump among smokers, while nonsmokers had no real jump there. We ran the code ourselves, checked the coefficient estimates and intervals against the scatterplot, and verified that the BMI = 30 threshold model beat the baseline, linear interaction, and 4-df spline models on AIC, BIC, adjusted $R^2$, and cross-validated RMSE with fewer parameters than the spline.

@@ -157,17 +157,104 @@ rounded_table
 
 ## A new direction with AI
 
-**[Analysis coming — the AI-supported extension will be described and shown here.]**
+The natural spline model showed that the BMI curve bends sharply for smokers, but a smooth spline does not tell us where a specific cutoff might be. With AI help, we set up a grid search over candidate BMI cutoffs from 22 to 40 (in steps of 0.5) to test two threshold ideas: a continuous hinge where only the slope changes at a cutoff, and a step threshold where average charges jump at the cutoff. Both were interacted with smoking status while adjusting for age.
+
+The continuous hinge barely improved on the straight-line interaction model (lowest AIC was 26,496 at BMI = 35.5). By contrast, the step threshold found a sharp drop in AIC right at **BMI = 30**, which is the standard clinical cutoff for obesity. For nonsmokers, crossing BMI = 30 has almost no jump (+$212, p = 0.64, 95% CI: -$684 to $1,109). For smokers, the extra jump at BMI = 30 is **$14,649** (95% CI: $12,636 to $16,663, p < 0.001). Even with fewer parameters than the 4-df spline model (7 vs. 11), the BMI = 30 threshold model has the highest adjusted $R^2$ (0.863), the lowest AIC (26,310) and BIC (26,352), and the lowest 10-fold CV RMSE ($4,478).
 
 ```{r}
-# AI extension implementation will go here.
+# Grid search over candidate BMI cutoffs: continuous hinge vs. step threshold
+cutoffs <- seq(22, 40, by = 0.5)
+search_results <- map_dfr(cutoffs, function(c) {
+  hinge_mod <- lm(charges ~ (bmi + I(pmax(bmi - c, 0))) * smoker + age, data = insurance)
+  step_mod  <- lm(charges ~ (bmi + I(bmi >= c)) * smoker + age, data = insurance)
+  tibble(
+    cutoff = c,
+    hinge_aic = AIC(hinge_mod),
+    step_aic = AIC(step_mod)
+  )
+})
+
+# Fit the best threshold model (step at BMI = 30)
+thresh_model <- lm(charges ~ (bmi + I(bmi >= 30)) * smoker + age, data = insurance)
+round(coef(summary(thresh_model)), 2)
+
+# Compare all candidate models using in-sample metrics and 10-fold CV RMSE
+set.seed(330)
+fold_id <- sample(rep(1:10, length.out = nrow(insurance)))
+
+cv_rmse <- function(formula_obj) {
+  errs <- map_dbl(1:10, function(k) {
+    tr <- insurance[fold_id != k, ]
+    te <- insurance[fold_id == k, ]
+    fit <- lm(formula_obj, data = tr)
+    sqrt(mean((te$charges - predict(fit, newdata = te))^2))
+  })
+  mean(errs)
+}
+
+model_comparison <- tibble(
+  Model = c("Baseline", "Linear interaction", "Spline interaction (df = 4)", "Threshold (BMI >= 30)"),
+  Params = c(
+    length(coef(base_model)),
+    length(coef(first_int_model)),
+    length(coef(spline_fit_int)),
+    length(coef(thresh_model))
+  ),
+  `Adj R^2` = round(c(
+    summary(base_model)$adj.r.squared,
+    summary(first_int_model)$adj.r.squared,
+    summary(spline_fit_int)$adj.r.squared,
+    summary(thresh_model)$adj.r.squared
+  ), 3),
+  AIC = round(c(AIC(base_model), AIC(first_int_model), AIC(spline_fit_int), AIC(thresh_model)), 1),
+  BIC = round(c(BIC(base_model), BIC(first_int_model), BIC(spline_fit_int), BIC(thresh_model)), 1),
+  `10-fold CV RMSE` = round(c(
+    cv_rmse(charges ~ bmi + smoker + age),
+    cv_rmse(charges ~ bmi * smoker + age),
+    cv_rmse(charges ~ splines::ns(bmi, df = 4, Boundary.knots = range(insurance$bmi)) * smoker + age),
+    cv_rmse(charges ~ (bmi + I(bmi >= 30)) * smoker + age)
+  ), 0)
+)
+
+model_comparison
+
+# Plot fitted step threshold model at mean age
+pred_grid <- expand_grid(
+  bmi = c(seq(min(insurance$bmi), 29.99, length.out = 100),
+          seq(30, max(insurance$bmi), length.out = 100)),
+  smoker = c("no", "yes"),
+  age = mean(insurance$age)
+) |>
+  mutate(
+    above_30 = bmi >= 30,
+    fit = predict(thresh_model, newdata = pick(bmi, smoker, age))
+  )
+
+ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
+  geom_point(alpha = 0.25) +
+  geom_line(
+    data = pred_grid,
+    aes(y = fit, group = interaction(smoker, above_30)),
+    linewidth = 1.2
+  ) +
+  geom_vline(xintercept = 30, linetype = "dashed", color = "grey40") +
+  scale_color_manual(values = c("no" = "#0072B2", "yes" = "#D55E00")) +
+  labs(
+    title = "Threshold Model at BMI = 30 by Smoking Status (at Mean Age)",
+    x = "BMI (kg/m²)",
+    y = "Medical insurance charges ($)",
+    color = "Smoker"
+  ) +
+  theme_minimal()
 ```
 
 Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-**[Conclusions coming — this will be completed before the final submission.]**
+The relationship between BMI and medical insurance charges is not one straight line, and it depends heavily on smoking status. For nonsmokers, charges rise mostly with age and stay fairly flat across BMI, with no meaningful jump at BMI = 30. For smokers, however, charges increase steeply around a clear threshold at BMI = 30, where predicted costs jump by roughly $14,862 on average after adjusting for age and baseline BMI.
+
+For healthcare and insurance analysts, the practical takeaway is that high BMI and smoking do not just add separately to medical costs. Together past the obesity cutoff of 30, they are linked to a separate, much higher tier of charges. Because the dataset is observational and does not document how charges were billed or collected, we cannot claim that crossing BMI = 30 causes costs to jump on its own, since insurer pricing tiers or unmeasured health conditions could explain part of the gap. Even with that limitation, a simple threshold at BMI = 30 interacted with smoking status explains the data better and predicts out-of-sample charges more accurately than either a standard linear model or a smooth spline.
 
 ## Data and code
 

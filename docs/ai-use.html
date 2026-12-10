@@ -2513,6 +2513,44 @@ vertical-align: -.125em;
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  
+  <script>
+    (function () {
+      var script = document.createElement("script");
+      script.type = "text/javascript";
+      script.src  = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js";
+      document.getElementsByTagName("head")[0].appendChild(script);
+    })();
+  </script>
+
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <style type="text/css">:root {
 --portfolio-navy: #17324d;
@@ -2636,6 +2674,7 @@ font-size: 0.88rem;
   <li><a href="#independent-verification" id="toc-independent-verification" class="nav-link" data-scroll-target="#independent-verification">Independent verification</a></li>
   <li><a href="#remaining-limitation" id="toc-remaining-limitation" class="nav-link" data-scroll-target="#remaining-limitation">Remaining limitation</a></li>
   <li><a href="#other-ai-use-if-any" id="toc-other-ai-use-if-any" class="nav-link" data-scroll-target="#other-ai-use-if-any">Other AI use, if any</a></li>
+  <li><a href="#a-new-direction-with-ai" id="toc-a-new-direction-with-ai" class="nav-link" data-scroll-target="#a-new-direction-with-ai">A new direction with AI</a></li>
   </ul>
 </nav>
     </div>
@@ -2711,6 +2750,14 @@ font-size: 0.88rem;
 <section id="other-ai-use-if-any" class="level2">
 <h2 class="anchored" data-anchor-id="other-ai-use-if-any">Other AI use, if any</h2>
 <p>ChatGPT was used for dataset comparison during the proposal phase and some R code autocomplete. Gemini was used for sanity checks during EDA and model fitting.</p>
+</section>
+<section id="a-new-direction-with-ai" class="level2">
+<h2 class="anchored" data-anchor-id="a-new-direction-with-ai">A new direction with AI</h2>
+<blockquote class="blockquote">
+<p>Using the <code>insurance</code> data frame already loaded in R (with <code>charges</code>, <code>bmi</code>, <code>smoker</code>, and <code>age</code>) and our existing models (<code>base_model</code>, <code>first_int_model</code>, and <code>spline_fit_int</code>), write R code using <code>tidyverse</code> and <code>splines</code> to test whether there is a specific BMI cutoff where charges change faster or jump, and whether that differs by smoking status.</p>
+<p>Specifically: 1. Run a grid search over candidate BMI cutoffs from 22 to 40 in steps of 0.5 comparing two threshold forms interacted with <code>smoker</code> while controlling for <code>age</code>: a continuous hinge <code>pmax(bmi - c, 0)</code> and a step indicator <code>bmi &gt;= c</code>. Use AIC to pick the best cutoff. 2. Fit the winning threshold model (<code>thresh_model</code>) and print a rounded coefficient summary. 3. Build a summary table comparing <code>base_model</code>, <code>first_int_model</code>, <code>spline_fit_int</code>, and <code>thresh_model</code> on total parameters, adjusted R^2, AIC, BIC, and 10-fold cross-validated RMSE (using <code>set.seed(330)</code> and <code>Boundary.knots = range(insurance$bmi)</code> for the spline inside each fold). 4. Plot the raw <code>bmi</code> vs <code>charges</code> scatterplot colored by <code>smoker</code> (blue for <code>&quot;no&quot;</code>, orange-red for <code>&quot;yes&quot;</code>) and overlay the fitted <code>thresh_model</code> lines at mean <code>age</code>, breaking the lines cleanly at the cutoff with a dashed vertical reference line.</p>
+</blockquote>
+<p>After fitting the natural spline model in the main report, we knew the curve bent for smokers, but a smooth spline does not tell us where a specific BMI cutoff is. We used AI to help write the grid search code comparing a continuous slope change against a discrete jump across BMI cutoffs from 22 to 40, plus the 10-fold cross-validation comparison table and threshold plot. The search showed a clear drop in AIC right at BMI = 30 for a step jump among smokers, while nonsmokers had no real jump there. We ran the code ourselves, checked the coefficient estimates and intervals against the scatterplot, and verified that the BMI = 30 threshold model beat the baseline, linear interaction, and 4-df spline models on AIC, BIC, adjusted <span class="math inline">\(R^2\)</span>, and cross-validated RMSE with fewer parameters than the spline.</p>
 
 
 </section>
