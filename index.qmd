@@ -14,6 +14,8 @@ We used the [Medical Insurance Costs dataset](https://www.kaggle.com/datasets/mi
 
 ## What the baseline shows
 
+We started with a very simple linear model which serves as a foundation to build off of. It includes bmi, smoker status, and age as predictors and insurance charges as the response that is being measured. By looking at the resulting estimates and p-values of the ordinary least squares regression, there seems to be significant effect from all three predictors; there is probably something interesting to be explored. Our extensions and further analysis will attempt to find a model with the best fit as well as draw conclusions from the dataset.
+
 ```{r}
 # Load packages and data, fit the baseline model.
 library(tidyverse)
