@@ -14,8 +14,6 @@ We used the [Medical Insurance Costs dataset](https://www.kaggle.com/datasets/mi
 
 ## What the baseline shows
 
-**[Analysis coming — this section will be completed before the final submission.]**
-
 ```{r}
 # Load packages and data, fit the baseline model.
 library(tidyverse)
@@ -43,7 +41,7 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 
 ### Does the BMI pattern differ between smokers and nonsmokers?
 
-**[Analysis coming — interaction models will be explored here.]**
+We explored whether or not allowing two separate prediction lines, one for smokers, and one for non smokers, would better fit our data. We texted an interaction effect between bmi and smoker status, and then tested that model against our base model with a nested F-test to evaluate whether or not it added incremental validity and improved the model. We additionally tested an additional interaction between smoker status and age, although found that it did not improve the model more than the single-interaction fit.  The following code walks through fitting both interaction models and their comparisons with previous models, and then plots the interaction.
 
 ```{r}
 # Load packages and data, fit the baseline model.
