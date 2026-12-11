@@ -16,7 +16,7 @@ We used the [Medical Insurance Costs dataset](https://www.kaggle.com/datasets/mi
 
 We started with a very simple linear model which serves as a foundation to build off of. It includes bmi, smoker status, and age as predictors and insurance charges as the response that is being measured. By looking at the resulting estimates and p-values of the ordinary least squares regression, there seems to be significant effect from all three predictors; there is probably something interesting to be explored. Our extensions and further analysis will attempt to find a model with the best fit as well as draw conclusions from the dataset.
 
-```{r}
+```{r, results='hide'}
 # Load packages and data, fit the baseline model.
 library(tidyverse)
 insurance <- read.csv("../insurance.csv")
@@ -45,54 +45,24 @@ ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
 
 We explored whether or not allowing two separate prediction lines, one for smokers, and one for non smokers, would better fit our data. We texted an interaction effect between bmi and smoker status, and then tested that model against our base model with a nested F-test to evaluate whether or not it added incremental validity and improved the model. We additionally tested an additional interaction between smoker status and age, although found that it did not improve the model more than the single-interaction fit.  The following code walks through fitting both interaction models and their comparisons with previous models, and then plots the interaction.
 
-```{r}
-# Load packages and data, fit the baseline model.
-library(tidyverse)
+```{r, results='hide'}
 library(emmeans)
 
-
-base_model <- lm(charges ~ bmi + smoker + age, data = insurance)
-
-round(coef(summary(base_model)), 2)
-round(confint(base_model), 2)
-
-summary(base_model)
-
-#observed data
-ggplot(insurance, aes(x = bmi, y = charges, color = smoker)) +
-  geom_point(alpha = 0.35) +
-  geom_smooth(method = "loess", se = FALSE) +
-  scale_color_manual(values = c("no" = "#0072B2", "yes" = "#D55E00")) +
-  labs(
-    title = "BMI and Medical Insurance Charges by Smoking Status",
-    x = "BMI (kg/m²)",
-    y = "Medical insurance charges ($)",
-    color = "Smoker"
-  ) +
-  theme_minimal()
-
-#Exploring interaction models
-
-first_int_model <- lm(charges ~ bmi*smoker + age, data = insurance)
+# Exploring interaction models
+first_int_model <- lm(charges ~ bmi * smoker + age, data = insurance)
 summary(first_int_model)
-#significant interaction term, and adjusted r squared jumps from .75 in the base model
-#to .84 in the interaction
-
+# Significant interaction term; adjusted R^2 jumps from .75 in the base model to .84
 anova(base_model, first_int_model)
-#Nested f test shows that the interaction model outperforms the base model
+# Nested F-test shows the interaction model outperforms the base model
 
-
-#Examining a smoker bmi and a smoker by age interaction
-multiple_int_model <- lm(charges ~ bmi*smoker + smoker*age, data = insurance)
+# Examining a smoker by BMI and smoker by age interaction
+multiple_int_model <- lm(charges ~ bmi * smoker + smoker * age, data = insurance)
 summary(multiple_int_model)
-#No age/smoker interaction term supported
-
+# No age/smoker interaction term supported
 anova(first_int_model, multiple_int_model)
-#non significant p value in nested f-test means there is good evidence the
-#Single interaction model is better supported by the data.
+# Non-significant p-value in nested F-test supports keeping the single interaction model
 
-
-#Plot the interaction model prediction
+# Plot the interaction model prediction
 bmi_values <- seq(
   min(insurance$bmi, na.rm = TRUE),
   max(insurance$bmi, na.rm = TRUE),
@@ -117,9 +87,9 @@ emmip(
     size = 1.5
   ) +
   labs(
-    title = "BMI and Medical Insurance Charges by Smoking",
-    x = "BMI",
-    y = "Medical Insurance Charges",
+    title = "Interaction Model: Predicted Charges by BMI and Smoking (at Mean Age)",
+    x = "BMI (kg/m²)",
+    y = "Medical insurance charges ($)",
     color = "Smoker"
   ) +
   theme_minimal() +
@@ -132,7 +102,7 @@ As can be seen from the plot included in the baseline analysis, the data doesn't
 
 We tried two different spline models, one with a shared BMI curve, and another with an interaction that allows the curves for smoker or non-smoker to have their own shape. The model with no interaction provided only a minor improvement over the baseline linear model: adjusted R² increased from 0.747 to 0.750, and RMSE decreased from $6,083 to $6,044. The spline model with the interaction included clearly had the best fit among the three models compared with an adjusted R² of 0.852 and an RMSE of $4,644. This suggests that a nonlinear BMI relationship may be especially useful when its shape is allowed to vary by smoking status.
 
-```{r}
+```{r, results='hide'}
 spline_fit <- lm(charges ~ splines::ns(bmi, df = 4) + smoker + age,
                  data = insurance)
 
@@ -141,18 +111,6 @@ spline_fit_int <- lm(charges ~ splines::ns(bmi, df = 4) * smoker + age,
 
 round(coef(summary(spline_fit)), 2)
 round(coef(summary(spline_fit_int)), 2)
-
-models <- list(
-    Linear = base_model, 
-    `BMI spline` = spline_fit, 
-    `Spline with interaction` = spline_fit_int)
-stats <- as.data.frame(
-    sapply(models, function(m) c(`Adj R^2` = summary(m)$adj.r.squared, 
-                                 RMSE = sqrt(mean(resid(m)^2)))))
-rounded_table <- data.frame(Measure = rownames(stats), round(stats, 3),
-                            row.names = NULL, check.names = FALSE)
-
-rounded_table
 ```
 
 ## A new direction with AI
@@ -176,7 +134,6 @@ search_results <- map_dfr(cutoffs, function(c) {
 
 # Fit the best threshold model (step at BMI = 30)
 thresh_model <- lm(charges ~ (bmi + I(bmi >= 30)) * smoker + age, data = insurance)
-round(coef(summary(thresh_model)), 2)
 
 # Compare all candidate models using in-sample metrics and 10-fold CV RMSE
 set.seed(330)
@@ -193,30 +150,50 @@ cv_rmse <- function(formula_obj) {
 }
 
 model_comparison <- tibble(
-  Model = c("Baseline", "Linear interaction", "Spline interaction (df = 4)", "Threshold (BMI >= 30)"),
+  Model = c(
+    "Baseline",
+    "Linear interaction",
+    "BMI spline (df = 4)",
+    "Spline interaction (df = 4)",
+    "Threshold (BMI >= 30)"
+  ),
   Params = c(
     length(coef(base_model)),
     length(coef(first_int_model)),
+    length(coef(spline_fit)),
     length(coef(spline_fit_int)),
     length(coef(thresh_model))
   ),
   `Adj R^2` = round(c(
     summary(base_model)$adj.r.squared,
     summary(first_int_model)$adj.r.squared,
+    summary(spline_fit)$adj.r.squared,
     summary(spline_fit_int)$adj.r.squared,
     summary(thresh_model)$adj.r.squared
   ), 3),
-  AIC = round(c(AIC(base_model), AIC(first_int_model), AIC(spline_fit_int), AIC(thresh_model)), 1),
-  BIC = round(c(BIC(base_model), BIC(first_int_model), BIC(spline_fit_int), BIC(thresh_model)), 1),
-  `10-fold CV RMSE` = round(c(
+  `In-sample RMSE ($)` = round(c(
+    sqrt(mean(resid(base_model)^2)),
+    sqrt(mean(resid(first_int_model)^2)),
+    sqrt(mean(resid(spline_fit)^2)),
+    sqrt(mean(resid(spline_fit_int)^2)),
+    sqrt(mean(resid(thresh_model)^2))
+  ), 0),
+  AIC = round(c(AIC(base_model), AIC(first_int_model), AIC(spline_fit), AIC(spline_fit_int), AIC(thresh_model)), 1),
+  BIC = round(c(BIC(base_model), BIC(first_int_model), BIC(spline_fit), BIC(spline_fit_int), BIC(thresh_model)), 1),
+  `10-fold CV RMSE ($)` = round(c(
     cv_rmse(charges ~ bmi + smoker + age),
     cv_rmse(charges ~ bmi * smoker + age),
+    cv_rmse(charges ~ splines::ns(bmi, df = 4, Boundary.knots = range(insurance$bmi)) + smoker + age),
     cv_rmse(charges ~ splines::ns(bmi, df = 4, Boundary.knots = range(insurance$bmi)) * smoker + age),
     cv_rmse(charges ~ (bmi + I(bmi >= 30)) * smoker + age)
   ), 0)
 )
 
-model_comparison
+knitr::kable(
+  model_comparison,
+  format.args = list(big.mark = ","),
+  caption = "Comparison of linear, spline, and BMI threshold models"
+)
 
 # Plot fitted step threshold model at mean age
 pred_grid <- expand_grid(
@@ -261,4 +238,4 @@ For healthcare and insurance analysts, the practical takeaway is that high BMI a
 - **Data:** [Medical Insurance Costs dataset](https://www.kaggle.com/datasets/mirichoi0218/insurance), publicly available on Kaggle (Miri Choi, 2018).
 - **Repository:** [Stat330PortfolioProject](https://github.com/mbgardin/Stat330PortfolioProject.git)
 - [AI-use record](ai-use.qmd)
-- **Other sources:** R Core Team, ggplot2 (Wickham, 2016).
+- **Other sources:** R Core Team (2026) and the `splines` package; `tidyverse` (Wickham et al., 2019); `ggplot2` (Wickham, 2016); `emmeans` (Lenth & Piaskowski, 2026); `knitr` (Xie, 2025).
