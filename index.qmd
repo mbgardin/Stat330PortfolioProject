@@ -19,7 +19,7 @@ We started with a very simple linear model which serves as a foundation to build
 ```{r, results='hide'}
 # Load packages and data, fit the baseline model.
 library(tidyverse)
-insurance <- read.csv("../insurance.csv")
+insurance <- read.csv("insurance.csv")
 base_model <- lm(charges ~ bmi + smoker + age, data = insurance)
 round(coef(summary(base_model)), 2)
 round(confint(base_model), 2)
